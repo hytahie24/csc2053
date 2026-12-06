@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, StyleSheet, Button } from 'react-native';
+import { View, Text, Image, FlatList, StyleSheet, Button } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const Queue = () => {
+export default function Queue() {
 
-  const [books, setBooks] = useState<any[]>([]);
+  const [queue, setQueue] = useState<any[]>([]);
 
   useEffect(() => {
     getQueue();
@@ -12,51 +12,41 @@ const Queue = () => {
 
   async function getQueue() {
 
-    const queue = await AsyncStorage.getItem('queue');
+    const savedQueue = await AsyncStorage.getItem('queue');
 
-    if (queue) {
-      setBooks(JSON.parse(queue));
+    if (savedQueue !== null) {
+      setQueue(JSON.parse(savedQueue));
     }
   }
 
-  async function updateStatus(id: number) {
+  async function changeStatus(id: number) {
 
-    const updatedBooks = books.map((book) => {
+    const newQueue = queue.map((book) => {
 
       if (book.id === id) {
 
-        return {
-          ...book,
-          status: book.status === 'Not Started'
-            ? 'In Progress'
-            : 'Not Started'
-        };
-
+        if (book.status === 'Not Started') {
+          return { ...book, status: 'In Progress' };
+        } else {
+          return { ...book, status: 'Not Started' };
+        }
       }
 
       return book;
     });
 
-    setBooks(updatedBooks);
+    setQueue(newQueue);
 
-    await AsyncStorage.setItem(
-      'queue',
-      JSON.stringify(updatedBooks)
-    );
+    await AsyncStorage.setItem('queue', JSON.stringify(newQueue));
   }
 
   async function removeBook(id: number) {
 
-    const updatedBooks = books.filter(
-      (book) => book.id !== id
-    );
+    const newQueue = queue.filter((book) => book.id !== id);
 
-    setBooks(updatedBooks);
+    setQueue(newQueue);
 
-    await AsyncStorage.setItem(
-      'queue',
-      JSON.stringify(updatedBooks)
-    );
+    await AsyncStorage.setItem('queue', JSON.stringify(newQueue));
   }
 
   return (
@@ -65,25 +55,35 @@ const Queue = () => {
       <Text style={styles.heading}>Listening Queue</Text>
 
       <FlatList
-        data={books}
-        keyExtractor={(item) => item.id.toString()}
+        data={queue}
+        keyExtractor={(item, index) => index.toString()}
+        ListEmptyComponent={<Text>Your listening queue is empty.</Text>}
         renderItem={({ item }) => (
 
           <View style={styles.book}>
 
-            <Text style={styles.title}>{item.title}</Text>
-
-            <Text>Status: {item.status}</Text>
-
-            <Button
-              title="Change Status"
-              onPress={() => updateStatus(item.id)}
+            <Image
+              source={{ uri: item.coverart_jpg || item.coverart_thumbnail }}
+              style={styles.cover}
+              resizeMode="contain"
             />
 
-            <Button
-              title="Remove from Queue"
-              onPress={() => removeBook(item.id)}
-            />
+            <View style={styles.info}>
+
+              <Text style={styles.title}>{item.title}</Text>
+              <Text>Status: {item.status}</Text>
+
+              <Button
+                title="Change Status"
+                onPress={() => changeStatus(item.id)}
+              />
+
+              <Button
+                title="Remove"
+                onPress={() => removeBook(item.id)}
+              />
+
+            </View>
 
           </View>
         )}
@@ -91,28 +91,37 @@ const Queue = () => {
 
     </View>
   );
-};
-
-export default Queue;
+}
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
+    padding: 100,
   },
   heading: {
-    fontSize: 26,
+    fontSize: 20,
     fontWeight: 'bold',
+    textAlign: 'center',
     marginBottom: 20,
   },
   book: {
+    flexDirection: 'row',
+    alignItems: 'center',
     borderWidth: 1,
-    padding: 15,
-    marginBottom: 15,
+    padding: 10,
+    marginBottom: 10,
+  },
+  cover: {
+    width: 70,
+    height: 100,
+    marginRight: 15,
+  },
+  info: {
+    flex: 1,
+    gap: 5,
   },
   title: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
-    marginBottom: 8,
   },
 });

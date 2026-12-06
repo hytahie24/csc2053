@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, FlatList, StyleSheet, Image } from 'react-native';
+import { View, Text, Image, FlatList, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const History = () => {
+export default function History() {
 
-  const [books, setBooks] = useState<any[]>([]);
+  const [history, setHistory] = useState<any[]>([]);
 
   useEffect(() => {
     getHistory();
@@ -12,10 +12,10 @@ const History = () => {
 
   async function getHistory() {
 
-    const history = await AsyncStorage.getItem('history');
+    const savedHistory = await AsyncStorage.getItem('history');
 
-    if (history) {
-      setBooks(JSON.parse(history));
+    if (savedHistory !== null) {
+      setHistory(JSON.parse(savedHistory));
     }
   }
 
@@ -25,25 +25,23 @@ const History = () => {
       <Text style={styles.heading}>Listening History</Text>
 
       <FlatList
-        data={books}
-        keyExtractor={(item, index) => item.id.toString() + index}
+        data={history}
+        keyExtractor={(item) => item.id.toString()}
+        ListEmptyComponent={<Text>No books in your history yet.</Text>}
         renderItem={({ item }) => (
 
           <View style={styles.book}>
 
-            {item.coverart_jpg && (
-              <Image
-                source={{ uri: item.coverart_jpg }}
-                style={styles.image}
-              />
-            )}
+            <Image
+              source={{ uri: item.coverart_jpg || item.coverart_thumbnail }}
+              style={styles.cover}
+              resizeMode="contain"
+            />
 
             <View>
               <Text style={styles.title}>{item.title}</Text>
-
               <Text>
-                {item.authors?.[0]?.first_name}{' '}
-                {item.authors?.[0]?.last_name}
+                {item.authors?.[0]?.first_name} {item.authors?.[0]?.last_name}
               </Text>
             </View>
 
@@ -53,34 +51,34 @@ const History = () => {
 
     </View>
   );
-};
-
-export default History;
+}
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
+    padding: 50,
   },
   heading: {
-    fontSize: 26,
+    fontSize: 20,
     fontWeight: 'bold',
+    textAlign: 'center',
     marginBottom: 20,
   },
   book: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 15,
     borderWidth: 1,
     padding: 10,
+    marginBottom: 10,
   },
-  image: {
-    width: 60,
-    height: 80,
+  cover: {
+    width: 70,
+    height: 100,
     marginRight: 15,
   },
   title: {
     fontSize: 16,
     fontWeight: 'bold',
+    marginBottom: 5,
   },
 });

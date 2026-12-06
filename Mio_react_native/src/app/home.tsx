@@ -1,171 +1,148 @@
 
 import React, { useState, useEffect } from 'react';
-import { View, Text, Image, StyleSheet, Button, ScrollView } from 'react-native';
+import { View, Text, Image, Button, StyleSheet, ScrollView } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Link } from 'expo-router';
 
-const Home = () => {
+export default function Home() {
 
-  const [dailyBook, setDailyBook] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
-
-  function getDailyBook() {
-
-    fetch('https://librivox.org/api/feed/audiobooks/?format=json&limit=50&coverart=1')
-      .then((response) => response.json())
-      .then(async (json) => {
-
-        const today = new Date().toDateString();
-
-        const savedDate = await AsyncStorage.getItem('savedDate');
-        const savedBook = await AsyncStorage.getItem('dailyBook');
-
-        if (savedDate === today && savedBook) {
-          setDailyBook(JSON.parse(savedBook));
-        } else {
-
-          const books = json.books;
-
-          if (!books || books.length === 0) {
-            setLoading(false);
-            return;
-          }
-
-          const dayNumber = Math.floor(Date.now() / 86400000);
-          const selectedBook = books[dayNumber % books.length];
-
-          setDailyBook(selectedBook);
-
-          await AsyncStorage.setItem('dailyBook', JSON.stringify(selectedBook));
-          await AsyncStorage.setItem('savedDate', today);
-
-          let history = await AsyncStorage.getItem('history');
-          let historyList = history ? JSON.parse(history) : [];
-
-          historyList.push(selectedBook);
-
-          await AsyncStorage.setItem('history', JSON.stringify(historyList));
-        }
-
-        setLoading(false);
-      })
-      .catch((error) => {
-        console.log(error);
-        setLoading(false);
-      });
-  }
+  const [book, setBook] = useState<any>(null);
 
   useEffect(() => {
     getDailyBook();
   }, []);
 
-  async function addToQueue() {
+  async function getDailyBook() {
 
-    let queue = await AsyncStorage.getItem('queue');
-    let queueList = queue ? JSON.parse(queue) : [];
+    const today = new Date().toDateString();
 
-    const alreadyAdded = queueList.some(
-      (book: any) => book.id === dailyBook.id
+    const savedBook = await AsyncStorage.getItem('dailyBook');
+    const savedDate = await AsyncStorage.getItem('savedDate');
+
+    // Check if today's book is already saved
+    if (savedBook !== null && savedDate === today) {
+      setBook(JSON.parse(savedBook));
+      return;
+    }
+
+    // Get books from LibriVox
+    const response = await fetch(
+      'https://librivox.org/api/feed/audiobooks/?format=json&limit=50&coverart=1'
     );
 
-    if (!alreadyAdded) {
-      queueList.push({
-        ...dailyBook,
-        status: 'Not Started'
-      });
+    const data = await response.json();
 
-      await AsyncStorage.setItem('queue', JSON.stringify(queueList));
+    const books = data.books;
+
+    // Select a random book
+    const randomNumber = Math.floor(Math.random() * books.length);
+    const selectedBook = books[randomNumber];
+
+    setBook(selectedBook);
+
+    // Save today's book and date
+    await AsyncStorage.setItem('dailyBook', JSON.stringify(selectedBook));
+    await AsyncStorage.setItem('savedDate', today);
+
+    // Add book to History
+    const savedHistory = await AsyncStorage.getItem('history');
+
+    let history = [];
+
+    if (savedHistory !== null) {
+      history = JSON.parse(savedHistory);
     }
+
+    history.unshift(selectedBook);
+
+    await AsyncStorage.setItem('history', JSON.stringify(history));
   }
 
-  if (loading) {
-    return <Text>Loading today's audiobook...</Text>;
+  async function addToQueue() {
+
+    const savedQueue = await AsyncStorage.getItem('queue');
+
+    let queue = [];
+
+    if (savedQueue !== null) {
+      queue = JSON.parse(savedQueue);
+    }
+
+    queue.push({
+      ...book,
+      status: 'Not Started'
+    });
+
+    await AsyncStorage.setItem('queue', JSON.stringify(queue));
   }
 
-  if (!dailyBook) {
-    return <Text>Could not load today's audiobook.</Text>;
+  if (book === null) {
+    return (
+      <View style={styles.container}>
+        <Text>Loading audiobook...</Text>
+      </View>
+    );
   }
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
 
       <Text style={styles.heading}>Daily Listen</Text>
+      <Text>Your free audiobook of the day</Text>
 
-      <Text style={styles.subtitle}>
-        Your free audiobook of the day
-      </Text>
-
-      {dailyBook.coverart_jpg && (
-        <Image
-          source={{ uri: dailyBook.coverart_jpg }}
-          style={styles.image}
-        />
-      )}
-
-      <Text style={styles.title}>{dailyBook.title}</Text>
-
-      <Text style={styles.author}>
-        {dailyBook.authors?.[0]?.first_name}{' '}
-        {dailyBook.authors?.[0]?.last_name}
-      </Text>
-
-      <Text style={styles.description}>
-        {dailyBook.description}
-      </Text>
-
-      <Button
-        title="Add to Listening Queue"
-        onPress={addToQueue}
+      <Image
+        source={{ uri: book.coverart_jpg || book.coverart_thumbnail }}
+        style={styles.cover}
+        resizeMode="contain"
       />
 
+      <Text style={styles.title}>{book.title}</Text>
+
+      <Text>
+        By {book.authors?.[0]?.first_name} {book.authors?.[0]?.last_name}
+      </Text>
+
+      <View style={styles.button}>
+        <Button title="Add to Listening Queue" onPress={addToQueue} />
+      </View>
+
       <View style={styles.links}>
-        <Link href="/history">View History</Link>
-        <Link href="/queue">Listening Queue</Link>
+        <Link href="./history">View History</Link>
+        <Link href="./queue">Listening Queue</Link>
       </View>
 
     </ScrollView>
   );
-};
-
-export default Home;
+}
 
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    padding: 20,
+    padding: 100,
     paddingBottom: 40,
   },
   heading: {
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: 'bold',
+    marginBottom: 10,
   },
-  subtitle: {
-    fontSize: 16,
-    margin: 10,
-  },
-  image: {
+  cover: {
     width: 180,
-    height: 240,
-    resizeMode: 'contain',
-    margin: 15,
+    height: 250,
+    margin: 20,
   },
   title: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: 'bold',
-    textAlign: 'center',
-  },
-  author: {
-    fontSize: 16,
-    margin: 8,
-  },
-  description: {
     textAlign: 'center',
     margin: 10,
   },
+  button: {
+    marginTop: 20,
+  },
   links: {
-    flexDirection: 'row',
-    gap: 25,
-    marginTop: 25,
-    marginBottom: 20,
+    marginTop: 30,
+    gap: 20,
+    alignItems: 'center',
   },
 });
