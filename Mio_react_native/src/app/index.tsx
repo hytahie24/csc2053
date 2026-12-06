@@ -1,17 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, Image, StyleSheet } from 'react-native';
+import React from 'react';
+import Home from './home';
 
-export default function Home() {
-  return (
-    <View style={styles.container}>
-    </View>
-  );
+export default function Index() {
+  return <Home />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
